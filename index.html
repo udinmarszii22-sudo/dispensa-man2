@@ -1,0 +1,108 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dispensa</title>
+<style>
+:root{--tinta:#14314f;--kertas:#eef2f5;--cap:#6b2fa0}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--kertas);color:var(--tinta)}
+main{max-width:640px;margin:auto;padding:16px}
+input,select,textarea,button{font:inherit;box-sizing:border-box;padding:10px;border:1px solid #9aabbc;border-radius:4px}
+input,select,textarea{width:100%;margin:2px 0 10px}
+button{background:var(--tinta);color:#fff;cursor:pointer;margin:4px 4px 0 0}
+article{background:#fff;padding:14px;margin:12px 0;border-top:4px solid var(--tinta)}
+.cap{display:inline-block;border:3px double var(--cap);color:var(--cap);padding:4px 10px;margin:6px 8px 0 0;transform:rotate(-3deg)}
+@media print{body{background:#fff}.no,button{display:none}}
+</style>
+<main id="app">Memuat…</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// GANTI dua nilai ini (Supabase > Project Settings > API)
+const URL_SB='https://skndwpswwkvacvyrofxq.supabase.co', KEY='sb_publishable_mJcyfCSJ2STmrvIxxrOfpw_e8lfQDme';
+const SEKOLAH='MAN 2 PROBOLINGGO';
+const db=supabase.createClient(URL_SB,KEY), $=s=>document.querySelector(s), app=$('#app');
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let me,data=[];
+const cek=r=>{if(r.error){alert(r.error.message);throw r.error}return r.data};
+
+async function mulai(){
+ const v=new URLSearchParams(location.search).get('v');
+ if(v){const [d]=cek(await db.rpc('verifikasi',{p_id:v}));
+  return app.innerHTML=d?`<h1>Surat sah</h1><article>${Object.values(d).map(e).join('<br>')}</article>`:'<h1>Surat tidak valid</h1>'}
+ const {data:{user}}=await db.auth.getUser();
+ if(!user)return app.innerHTML=`<h1>Dispensa</h1><form onsubmit="masuk(event)"><input name="user" placeholder="Username (siswa: NIS)" autocapitalize="none" required><input name="password" type="password" placeholder="Kata sandi" required><button>Masuk</button></form>`;
+ me=cek(await db.from('profiles').select().eq('id',user.id).single());
+ await beranda();
+}
+async function masuk(ev){ev.preventDefault();const o=Object.fromEntries(new FormData(ev.target));
+ const {error}=await db.auth.signInWithPassword({email:o.user.trim().toLowerCase()+'@dispensa.local',password:o.password});
+ if(error)return alert('Username atau kata sandi salah, atau server tidak dapat dihubungi.');mulai()}
+async function keluar(){await db.auth.signOut();mulai()}
+
+async function beranda(){
+ data=cek(await db.from('dispensasi').select().order('dibuat',{ascending:false}));
+ const n=cek(await db.from('notifikasi').select().order('id',{ascending:false}).limit(5));
+ const hit=s=>data.filter(d=>d.status.startsWith(s)).length;
+ app.innerHTML=`<h1>Halo, ${e(me.nama)}</h1><p>Menunggu ${hit('Menunggu')}, disetujui ${hit('Disetujui')}, ditolak ${hit('Ditolak')}</p>
+ ${me.role=='siswa'?'<button function <button onclick="formAjukan()">Ajukan dispensasi</button>':'<button onclick="csv()">Unduh laporan CSV</button>'}
+ ${me.role=='admin'?'<button onclick="akun()">Buat akun</button>':''}<button onclick="beranda()">Muat ulang</button><button onclick="keluar()">Keluar</button>
+ ${n.length?'<h2>Notifikasi</h2><ul>'+n.map(x=>`<li>${e(x.pesan)}</li>`).join('')+'</ul>':''}
+ <h2>Pengajuan</h2>${data.map(kartu).join('')||'<p>Belum ada pengajuan.</p>'}`;
+}
+function kartu(d){
+ const giliran=(d.status=='Menunggu Guru Piket'&&me.is_piket)||(d.status=='Menunggu Wali Kelas'&&d.wali_id==me.id);
+ return `<article><b>${e(d.nama)} (${e(d.kelas)})</b><br>${e(d.jenis)}, ${e(d.tanggal)}, ${d.jam_mulai.slice(0,5)}–${d.jam_selesai.slice(0,5)}<br>${e(d.tujuan)} di ${e(d.tempat)}<br>${e(d.alasan)}<br><strong>${e(d.status)}</strong>${d.catatan?'<br>Catatan: '+e(d.catatan):''}<br>
+ ${d.bukti?`<button onclick="bukti('${d.id}')">Lihat bukti</button>`:''}
+ ${giliran?`<button onclick="putus('${d.id}',true)">Setujui</button><button onclick="putus('${d.id}',false)">Tolak</button>`:''}
+ ${d.siswa_id==me.id&&d.status.startsWith('Menunggu')?`<button onclick="batal('${d.id}')">Batalkan</button>`:''}
+ ${d.status=='Disetujui'?`<button onclick="surat('${d.id}')">Buka surat</button>`:''}</article>`;
+}
+async function putus(id,ok){const c=prompt(ok?'Catatan (boleh kosong)':'Alasan penolakan');if(c===null)return;cek(await db.rpc('putuskan',{p_id:id,p_setuju:ok,p_catatan:c||null}));beranda()}
+async function batal(id){if(confirm('Batalkan pengajuan ini?')){cek(await db.rpc('batalkan',{p_id:id}));beranda()}}
+async function bukti(id){const d=data.find(x=>x.id==id);const r=cek(await db.storage.from('bukti').createSignedUrl(d.bukti,60));location.href=r.signedUrl}
+
+function formAjukan(){
+ const i=(n,l,t='text',r='required')=>`<label>${l}<input name="${n}" type="${t}" ${r}></label>`;
+ app.innerHTML=`<h1>Ajukan dispensasi</h1><p>${e(me.nama)}, NIS ${e(me.nis)}, NISN ${e(me.nisn)}</p><form onsubmit="kirim(event)">
+ <label>Jenis<select name="jenis">${['Kegiatan sekolah','Lomba/kompetisi','Organisasi','Olahraga','Kegiatan akademik','Ekstrakurikuler','Kegiatan keluarga','Keperluan kesehatan','Kegiatan resmi lainnya','Lainnya'].map(x=>`<option>${x}</option>`).join('')}</select></label>
+ ${i('tanggal','Tanggal','date')}${i('jam_mulai','Jam mulai','time')}${i('jam_selesai','Jam selesai','time')}${i('tempat','Tempat')}${i('tujuan','Tujuan')}
+ <label>Alasan<textarea name="alasan" required></textarea></label>${i('pendamping','Guru pendamping','text','')}${i('keterangan','Keterangan','text','')}
+ <label>Bukti (JPG, PNG, PDF, maks. 2 MB)<input name="file" type="file" accept=".jpg,.jpeg,.png,.pdf"></label>
+ <button>Kirim pengajuan</button><button type="button" onclick="beranda()">Kembali</button></form>`;
+}
+async function kirim(ev){
+ ev.preventDefault();const b=ev.submitter;b.disabled=true;
+ try{const o=Object.fromEntries(new FormData(ev.target)),f=o.file;delete o.file;
+  if(f.size){o.bukti=me.id+'/'+crypto.randomUUID()+'.'+f.name.split('.').pop().toLowerCase();cek(await db.storage.from('bukti').upload(o.bukti,f))}
+  cek(await db.from('dispensasi').insert(o));await beranda()}finally{b.disabled=false}
+}
+function surat(id){
+ const d=data.find(x=>x.id==id),tg=t=>new Date(t).toLocaleDateString('id-ID',{dateStyle:'long'});
+ app.innerHTML=`<article><h2>${SEKOLAH}</h2><h3>Surat dispensasi<br>${e(d.nomor_surat)}</h3>
+ <p>${e(d.nama)}, NIS ${e(d.nis)}, NISN ${e(d.nisn)}, kelas ${e(d.kelas)} diberikan dispensasi pada ${tg(d.tanggal)} pukul ${d.jam_mulai.slice(0,5)}–${d.jam_selesai.slice(0,5)} untuk ${e(d.tujuan)} di ${e(d.tempat)}.</p><p>${e(d.keterangan)}</p>
+ <div class="cap">Guru piket<br>${e(d.piket_nama)}<br>${tg(d.piket_at)}</div><div class="cap">Wali kelas<br>${e(d.wali_nama)}<br>${tg(d.wali_at)}</div><p id="qr"></p></article>
+ <button onclick="print()">Cetak / simpan PDF</button><button onclick="beranda()">Kembali</button>`;
+ new QRCode($('#qr'),{text:location.origin+location.pathname+'?v='+d.id,width:128,height:128});
+}
+function csv(){
+ const k=['nama','kelas','jenis','tanggal','status','piket_nama','wali_nama'];
+ const s=[k,...data.map(d=>k.map(x=>d[x]??''))].map(r=>r.map(v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download='laporan.csv';a.click();
+}
+function akun(){
+ const i=(n,l,r='')=>`<label>${l}<input name="${n}" autocapitalize="none" ${r}></label>`;
+ app.innerHTML=`<h1>Buat akun</h1><form onsubmit="simpanAkun(event)">
+ ${i('nama','Nama lengkap','required')}${i('username','Username (siswa: NIS)','required')}${i('password','Kata sandi (min. 8 karakter)','required minlength="8"')}
+ <label>Peran<select name="role"><option value="siswa">Siswa</option><option value="guru">Guru</option><option value="kepsek">Kepala sekolah</option><option value="admin">Admin</option></select></label>
+ ${i('nisn','NISN (siswa)')}${i('kelas','Kelas (siswa: kelasnya, wali kelas: yang diampu)')}
+ <label>Guru piket?<select name="piket"><option value="">Tidak</option><option value="ya">Ya</option></select></label>
+ <button>Simpan akun</button><button type="button" onclick="beranda()">Kembali</button></form>`;
+}
+async function simpanAkun(ev){
+ ev.preventDefault();const f=ev.target,b=ev.submitter;b.disabled=true;
+ const {error}=await db.functions.invoke('buat-akun',{body:Object.fromEntries(new FormData(f))});
+ b.disabled=false;
+ if(error){let m=error.message;try{m=(await error.context.json()).pesan}catch{}return alert(m)}
+ alert('Akun dibuat');f.reset();
+}
+mulai();
+</script></script><script src="surat.js"></script></html></html>
+</script><script src="surat.js"></script><script src="login.js"></script></html>
+</script><script src="surat.js"></script><script src="login.js"></script><script src="dasbor.js"></script></html>
