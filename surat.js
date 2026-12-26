@@ -11,14 +11,14 @@ function surat(id) {
   const baris = [['Nama', d.nama], ['NIS / Username', d.nis], ['Kelas', d.kelas], ['Jenis Dispensasi', d.jenis],
     ['Hari / Tanggal', new Date(d.tanggal).toLocaleDateString('id-ID', { dateStyle: 'long' })],
     ['Waktu', d.jam_mulai.slice(0, 5) + ' sampai ' + d.jam_selesai.slice(0, 5)],
-    ['Tempat', d.tempat], ['Tujuan', d.tujuan], ['Alasan', d.alasan]];
+    ['Tempat', d.tempat], ['Tujuan', d.tujuan], ['Alasan', d.alasan], ['Guru Pendamping', d.pendamping || '-'], ['Keterangan', d.keterangan || '-']];
   app.innerHTML = `<div class="kertas">
   <div class="kop"><img src="kemenag.png" alt=""><div>KEMENTERIAN AGAMA REPUBLIK INDONESIA<br>MADRASAH ALIYAH NEGERI 2<br>KOTA PROBOLINGGO<small>PROBOLINGGO</small></div><img src="kemenag.png" alt=""></div>
   <p style="text-align:center"><u style="font-size:14pt">SURAT DISPENSASI SISWA</u><br>Nomor: ${e(d.nomor_surat)}</p>
   <p>Yang bertanda tangan di bawah ini menerangkan bahwa siswa berikut telah mendapatkan persetujuan dispensasi:</p>
   <table>${baris.map(b => `<tr><td width="170">${b[0]}</td><td>: ${e(b[1])}</td></tr>`).join('')}</table>
   <p>Demikian surat dispensasi ini dibuat untuk dapat dipergunakan sebagaimana mestinya.</p>
-  <div class="ttd"><div>Mengetahui,<br>Guru Piket<u>${e(d.piket_nama)}</u></div><div>Mengetahui,<br>Wali Kelas<u>${e(d.wali_nama)}</u></div></div>
+  <div class="ttd"><div>Mengetahui,<br>Guru Piket<u>${e(d.piket_nama)}</u><small>Disetujui ${new Date(d.piket_at).toLocaleDateString('id-ID', { dateStyle: 'long' })}</small></div><div>Mengetahui,<br>Wali Kelas<u>${e(d.wali_nama)}</u><small>Disetujui ${new Date(d.wali_at).toLocaleDateString('id-ID', { dateStyle: 'long' })}</small></div></div>
   <div id="qr" style="margin-top:20px;padding:8px;width:160px;background:#fff"></div></div>
   <button onclick="print()">Cetak / simpan PDF</button><button onclick="beranda()">Kembali</button>`;
   new QRCode($('#qr'), { text: location.origin + location.pathname + '?v=' + d.id, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M });
