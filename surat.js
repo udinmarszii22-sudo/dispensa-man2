@@ -19,8 +19,8 @@ function surat(id) {
   <table>${baris.map(b => `<tr><td width="170">${b[0]}</td><td>: ${e(b[1])}</td></tr>`).join('')}</table>
   <p>Demikian surat dispensasi ini dibuat untuk dapat dipergunakan sebagaimana mestinya.</p>
   <div class="ttd"><div>Mengetahui,<br>Guru Piket<u>${e(d.piket_nama)}</u></div><div>Mengetahui,<br>Wali Kelas<u>${e(d.wali_nama)}</u></div></div>
-  <div id="qr" style="margin-top:20px"></div></div>
+  <div id="qr" style="margin-top:20px;padding:8px;width:160px;background:#fff"></div></div>
   <button onclick="print()">Cetak / simpan PDF</button><button onclick="beranda()">Kembali</button>`;
-  new QRCode($('#qr'), { text: location.origin + location.pathname + '?v=' + d.id, width: 72, height: 72 });
+  new QRCode($('#qr'), { text: location.origin + location.pathname + '?v=' + d.id, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M });
 }
 
