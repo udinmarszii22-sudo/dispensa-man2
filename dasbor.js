@@ -42,3 +42,11 @@ async function gantiSandi() {
   alert('Password diganti');
 }
 
+
+// Memuat fitur tambahan tanpa mengubah index.html
+if (!document.querySelector('script[src^="prd.js"]')) {
+  const s = document.createElement('script');
+  s.src = 'prd.js';
+  s.onload = () => { if (me) beranda(); };
+  document.body.append(s);
+}
