@@ -16,7 +16,15 @@ async function mulai() {
   const v = new URLSearchParams(location.search).get('v');
   if (v) {
     const [d] = cek(await db.rpc('verifikasi', { p_id: v }));
-    return app.innerHTML = d ? `<h1>Surat sah</h1><article>${Object.values(d).map(e).join('<br>')}</article>` : '<h1>Surat tidak valid</h1>';
+    if (!d) return app.innerHTML = '<h1>Surat tidak valid</h1>';
+    const baris = [['Nomor', d.nomor_surat], ['Nama', d.nama], ['Kelas', d.kelas],
+      ['Hari / Tanggal', new Date(d.tanggal).toLocaleDateString('id-ID', { dateStyle: 'full' })],
+      ['Waktu', d.jam_mulai.slice(0, 5) + ' sampai ' + d.jam_selesai.slice(0, 5)]];
+    return app.innerHTML = `<div class="kertas" style="padding:20px">
+    <div class="kop" style="font-size:11pt;gap:8px"><img src="kemenag.png" alt="" style="width:40px"><div>KEMENTERIAN AGAMA REPUBLIK INDONESIA<br>MADRASAH ALIYAH NEGERI 2<br>KOTA PROBOLINGGO</div></div>
+    <h3 style="text-align:center;color:#127a3d">✓ SURAT DISPENSASI SAH</h3>
+    <table>${baris.map(x => `<tr><td style="vertical-align:top;width:110px">${x[0]}</td><td>: ${e(x[1])}</td></tr>`).join('')}</table>
+    <div class="ttd"><div>Disetujui,<br>Guru Piket<u style="margin-top:24px">${e(d.piket_nama)}</u></div><div>Disetujui,<br>Wali Kelas<u style="margin-top:24px">${e(d.wali_nama)}</u></div></div></div>`;
   }
   const { data: { user } } = await db.auth.getUser();
   document.body.classList.toggle('masuk', !user);
@@ -32,3 +40,4 @@ async function mulai() {
 }
 
 mulai();
+if (location.search.includes('v=')) setTimeout(mulai, 1500);
