@@ -50,3 +50,15 @@ if (!document.querySelector('script[src^="prd.js"]')) {
   s.onload = () => { if (me) beranda(); };
   document.body.append(s);
 }
+
+// Tombol Keluar di kanan atas, untuk semua peran
+if (!location.search.includes('v=')) {
+  document.head.insertAdjacentHTML('beforeend', '<style>#keluarAtas{position:fixed;top:12px;right:16px;z-index:10;background:#c62828;margin:0}body.masuk #keluarAtas{display:none}@media print{#keluarAtas{display:none}}</style>');
+  const t = document.createElement('button');
+  t.id = 'keluarAtas';
+  t.textContent = 'Keluar';
+  t.hidden = !me;
+  t.onclick = () => { if (confirm('Keluar dari aplikasi?')) keluar(); };
+  document.body.append(t);
+  new MutationObserver(() => { t.hidden = !me; }).observe(app, { childList: true });
+}
