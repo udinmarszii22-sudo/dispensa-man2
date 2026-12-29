@@ -35,7 +35,9 @@ function laporan() {
 }
 function isiLaporan() {
   const a = $('#dari').value, b = $('#sampai').value;
-  const r = data.filter(d => (!a || d.tanggal >= a) && (!b || d.tanggal <= b));
+  const r = data.filter(d => (!a || d.tanggal >= a) && (!b || d.tanggal <= b))
+    .sort((x, y) => String(x.kelas).localeCompare(String(y.kelas), 'id', { numeric: true })
+      || String(x.nama).localeCompare(String(y.nama), 'id') || x.tanggal.localeCompare(y.tanggal));
   const rekap = k => Object.entries(r.reduce((o, d) => (o[d[k]] = (o[d[k]] || 0) + 1, o), {})).map(x => `${e(x[0])}: ${x[1]}`).join(', ') || '-';
   $('#hasil').innerHTML = `<p><b>Total ${r.length}</b><br>Status: ${rekap('status')}<br>Jenis: ${rekap('jenis')}<br>Kelas: ${rekap('kelas')}</p>
   <div style="overflow:auto"><table border="1" cellpadding="4" style="border-collapse:collapse;background:#fff"><tr><th>Tanggal<th>Nama<th>Kelas<th>Jenis<th>Status</tr>
